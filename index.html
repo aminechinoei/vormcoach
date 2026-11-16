@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Vormcoach</title>
+  <meta name="theme-color" content="#0f1115">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Vormcoach">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="styles.css?v=2">
+</head>
+<body>
+  <header id="top"></header>
+  <main id="main"></main>
+  <nav id="tabs">
+    <button data-tab="vandaag"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Vandaag</button>
+    <button data-tab="training"><svg viewBox="0 0 24 24"><path d="M2 10h3v4H2zM19 10h3v4h-3zM5 7h3v10H5zM16 7h3v10h-3zM8 11h8v2H8z"/></svg>Training</button>
+    <button data-tab="oefeningen"><svg viewBox="0 0 24 24"><path d="M9 4h6l1.5 2H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3.5zM12 9a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>Oefeningen</button>
+    <button data-tab="voeding"><svg viewBox="0 0 24 24"><path d="M7 2v8a3 3 0 0 0 2 2.8V22h2V12.8A3 3 0 0 0 13 10V2h-1.5v6h-1V2h-1v6h-1V2zM17 2c-2 0-3 3-3 6s1 4 2 4v10h2V2z"/></svg>Voeding</button>
+    <button data-tab="gezondheid"><svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>Herstel</button>
+    <button data-tab="profiel"><svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM3 21c0-4.4 4-7 9-7s9 2.6 9 7z"/></svg>Profiel</button>
+  </nav>
+  <div id="sheet" hidden><div class="sheet-bg" data-act="sluit"></div><div class="sheet-body" id="sheetBody"></div></div>
+  <div id="timer" hidden></div>
+  <div id="toast" hidden></div>
+  <script type="module" src="js/app.js?v=2"></script>
+</body>
+</html>
