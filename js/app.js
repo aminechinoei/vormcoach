@@ -2,6 +2,7 @@ import { OEF, OEFENINGEN, DOELEN, FOCUS, MATERIAAL, SPORTSCHOOL, THUIS, DAGNAAM 
 import * as L from "./logic.js";
 import * as AI from "./ai.js";
 import * as F from "./food.js";
+import * as M from "./meals.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -10,6 +11,9 @@ let tab = "vandaag";
 let voedingDatum = L.vandaag();
 let zoekTerm = "";
 let fotoResultaat = null;
+let ideeMoment = null;
+let ideeZoek = "";
+let ideeAantal = 5;
 const P = () => S.profielen[S.actief];
 const opslaan = () => L.bewaar(S);
 
@@ -38,7 +42,7 @@ const VIEWS = {
     const h = L.herstel(p);
     const logsV = p.logs.filter((l) => l.datum === L.vandaag());
     const extra = logsV.reduce((a, l) => a + l.kcal, 0);
-    const doel = L.doelen(p, extra);
+    const doel = L.doelen(p);
     const tot = L.totaal(p.voeding[L.vandaag()]);
     const nu = new Date();
     const maandag = new Date(nu); maandag.setDate(nu.getDate() - ((nu.getDay() + 6) % 7));
@@ -68,7 +72,7 @@ const VIEWS = {
         <div class="rij tussen"><h3>Voeding</h3><span class="zacht klein">${Math.round(tot.kcal)} / ${doel.kcal} kcal</span></div>
         ${balk(tot.kcal, doel.kcal)}
         <div class="macro"><div class="rij tussen"><span>Eiwit</span><span class="zacht">${Math.round(tot.eiwit)} / ${doel.eiwit} g</span></div>${balk(tot.eiwit, doel.eiwit, "blauw")}</div>
-        <p class="zacht klein">${doel.kcal - tot.kcal > 0 ? `Nog ${Math.round(doel.kcal - tot.kcal)} kcal te gaan` : `${Math.round(tot.kcal - doel.kcal)} kcal boven je doel`}${extra ? ` (incl. ${extra} kcal voor je training)` : ""}.</p>
+        <p class="zacht klein">${doel.kcal - tot.kcal > 0 ? `Nog ${Math.round(doel.kcal - tot.kcal)} kcal te gaan` : `${Math.round(tot.kcal - doel.kcal)} kcal boven je doel`}${extra ? `. Training vandaag: ~${extra} kcal, zit al in je doel` : ""}.</p>
         <button class="mini" data-act="tab" data-t="voeding">Eten toevoegen</button>
       </div>
       <h2>Deze week</h2><div class="week">${week}</div>
@@ -121,14 +125,12 @@ const VIEWS = {
   voeding(p) {
     const d = voedingDatum;
     const lijst = p.voeding[d] || [];
-    const extra = p.logs.filter((l) => l.datum === d).reduce((a, l) => a + l.kcal, 0);
-    const doel = L.doelen(p, extra);
+    const doel = L.doelen(p);
     const tot = L.totaal(lijst);
-    const momenten = ["ontbijt", "lunch", "diner", "snack"];
     return `
       <div class="rij tussen"><button class="mini" data-act="dag" data-n="-1">‹</button><b>${d === L.vandaag() ? "Vandaag" : new Date(d + "T12:00").toLocaleDateString("nl-NL", { weekday: "long", day: "numeric", month: "short" })}</b><button class="mini" data-act="dag" data-n="1" ${d >= L.vandaag() ? "disabled" : ""}>›</button></div>
       <div class="kaart">
-        <div class="rij tussen"><h3>${Math.round(tot.kcal)} kcal</h3><span class="zacht">doel ${doel.kcal}${extra ? ` (+${extra} training)` : ""}</span></div>${balk(tot.kcal, doel.kcal)}
+        <div class="rij tussen"><h3>${Math.round(tot.kcal)} kcal</h3><span class="zacht">doel ${doel.kcal}</span></div>${balk(tot.kcal, doel.kcal)}
         <div class="raster drie" style="margin-top:10px">
           ${[["Eiwit", "eiwit", "blauw"], ["Koolhydraten", "kh", "oranje"], ["Vet", "vet", "groen"]].map(([n, k, c]) => `<div class="macro"><div class="rij tussen"><span>${n}</span><span class="zacht">${Math.round(tot[k])}/${doel[k]} g</span></div>${balk(tot[k], doel[k], c)}</div>`).join("")}
         </div>
@@ -140,7 +142,14 @@ const VIEWS = {
         <label class="knop">Foto van maaltijd<input type="file" accept="image/*" capture="environment" hidden data-ch="maaltijdFoto"></label>
         <button data-act="snelKcal">Snel invoeren</button>
       </div>
-      ${momenten.map((m) => { const xs = lijst.filter((x) => (x.moment || "snack") === m); return xs.length ? `<h2>${m[0].toUpperCase() + m.slice(1)} <span class="zacht klein">${Math.round(L.totaal(xs).kcal)} kcal</span></h2><div class="kaart">${xs.map((x) => `<div class="oef"><div class="groei"><div class="naam">${esc(x.naam)}</div><div class="dosis">${x.gram ? x.gram + " g · " : ""}${Math.round(x.kcal)} kcal · E ${x.eiwit} · K ${x.kh} · V ${x.vet}</div></div><button class="mini gevaar" data-act="verwijderEten" data-id="${x.id}">×</button></div>`).join("")}</div>` : ""; }).join("")}
+      <h2>Wat kan ik eten?</h2>
+      <div class="kaart"><p>${esc(M.eetadvies(p, M.past(doel, tot)))}</p>
+        <div class="chips">${Object.entries(M.MOMENTEN).map(([k, n]) => `<button class="chip ${ideeMoment === k ? "aan" : ""}" data-act="ideeMoment" data-m="${k}">${n}</button>`).join("")}</div>
+        <div class="knoppen"><button class="hoofd" data-act="maakMenu">Maak mijn dagmenu</button><button data-act="dieet">Eetwensen${p.dieet?.length ? ` (${p.dieet.length})` : ""}</button></div>
+        <div id="ideeen">${ideeView(p)}</div>
+      </div>
+      <div id="menu">${menuView(p)}</div>
+      ${Object.keys(M.MOMENTEN).map((m) => { const xs = lijst.filter((x) => (x.moment || "snack") === m); return xs.length ? `<h2>${M.MOMENTEN[m]} <span class="zacht klein">${Math.round(L.totaal(xs).kcal)} kcal</span></h2><div class="kaart">${xs.map((x) => `<div class="oef"><div class="groei"><div class="naam">${esc(x.naam)}</div><div class="dosis">${x.gram ? x.gram + " g · " : ""}${Math.round(x.kcal)} kcal · E ${x.eiwit} · K ${x.kh} · V ${x.vet}</div></div><button class="mini gevaar" data-act="verwijderEten" data-id="${x.id}">×</button></div>`).join("")}</div>` : ""; }).join("")}
       ${!lijst.length ? '<p class="leeg">Nog niets gelogd op deze dag.</p>' : ""}
       ${p.recent.length ? `<h2>Snel opnieuw</h2><div class="chips">${p.recent.slice(0, 12).map((r, i) => `<button class="chip" data-act="recent" data-i="${i}">${esc(r.naam.slice(0, 30))} · ${r.kcal}</button>`).join("")}</div>` : ""}
       <p class="zacht klein" style="margin-top:16px">Productdata: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>. Foto-schattingen zijn een indicatie.</p>`;
@@ -221,7 +230,7 @@ function profielForm(p) {
       </div>
       <label>Oefeningen</label>${sel("f_modus", [["variatie", "Variatie: elke week wat anders"], ["vast", "Vast: steeds dezelfde oefeningen"]], v.modus)}
       <label>Gewicht</label>${sel("f_gewichtsdoel", [["af", "Afvallen"], ["houden", "Gewicht houden"], ["aan", "Aankomen / spiermassa"]], v.gewichtsdoel)}
-      <label>Hoe actief ben je buiten de trainingen om? (inclusief je vechtsporttrainingen)</label>${sel("f_activiteit", [["1.2", "Weinig (kantoor, weinig sport)"], ["1.375", "Licht (1-3× sport)"], ["1.55", "Gemiddeld (3-5× sport)"], ["1.725", "Veel (6-7× sport of zwaar werk)"], ["1.9", "Zeer veel (2× per dag)"]], v.activiteit)}
+      <label>Hoe actief ben je? (werk én sport samen)</label>${sel("f_activiteit", [["1.2", "Weinig (kantoor, weinig sport)"], ["1.375", "Licht (1-3× sport)"], ["1.55", "Gemiddeld (3-5× sport)"], ["1.725", "Veel (6-7× sport of zwaar werk)"], ["1.9", "Zeer veel (2× per dag)"]], v.activiteit)}
       <label>Welk materiaal heb je?</label>
       <div class="knoppen" style="margin:0 0 8px"><button class="mini" data-act="preset" data-p="sportschool">Sportschool</button><button class="mini" data-act="preset" data-p="thuis">Thuis</button></div>
       <div class="chips">${Object.entries(MATERIAAL).map(([k, n]) => `<label class="chip ${v.materiaal.includes(k) ? "aan" : ""}"><input type="checkbox" name="mat" value="${k}" ${v.materiaal.includes(k) ? "checked" : ""}>${n}</label>`).join("")}</div>
@@ -237,6 +246,43 @@ function leesForm() {
     focus: [...document.querySelectorAll("input[name=focus]:checked")].map((x) => x.value),
     materiaal: [...document.querySelectorAll("input[name=mat]:checked")].map((x) => x.value),
   };
+}
+
+// ---------- eetideeën ----------
+const etenOp = (p) => p.voeding[voedingDatum] || [];
+const restVan = (p) => M.past(L.doelen(p), L.totaal(etenOp(p)));
+const gehad = (p) => [...new Set(etenOp(p).map((x) => x.moment || "snack"))];
+const macroTekst = (t) => `${t.kcal} kcal · E ${t.eiwit} · K ${t.kh} · V ${t.vet}`;
+function ideeView(p) {
+  if (!ideeMoment) return "";
+  const bud = M.budget(restVan(p), ideeMoment, gehad(p));
+  const xs = M.ideeen(p, ideeMoment, bud, ideeZoek);
+  return `<p class="zacht klein" style="margin-top:14px">Ruimte voor ${M.MOMENTEN[ideeMoment].toLowerCase()}: ongeveer ${Math.round(bud.kcal)} kcal en ${Math.round(bud.eiwit)} g eiwit. Porties zijn hierop aangepast, de best passende staat bovenaan.</p>
+    <input type="search" id="ideeZoek" data-in="ideeZoek" placeholder="Zoek op ingrediënt, bijv. kip of ei" value="${esc(ideeZoek)}">
+    <div id="ideeLijst">${ideeLijst(xs)}</div>`;
+}
+const ideeLijst = (xs) => (xs.slice(0, ideeAantal).map((x) => gerechtRij(x.g, x.f, ideeMoment, x.t)).join("") || '<p class="leeg">Niets gevonden met jouw eetwensen of zoekwoord.</p>') + (xs.length > ideeAantal ? `<button class="mini" data-act="meerIdeeen">Meer ideeën (${xs.length - ideeAantal})</button>` : "");
+const gerechtRij = (g, f, m, t) => `<div class="oef" data-act="gerecht" data-id="${g.id}" data-f="${f}" data-m="${m}"><div class="groei"><div class="naam">${esc(g.naam)}</div><div class="dosis">${macroTekst(t)} · ${g.min} min</div></div><span class="zacht">›</span></div>`;
+function tekenIdeeen() { $("#ideeen").innerHTML = ideeView(P()); document.querySelectorAll("[data-act=ideeMoment]").forEach((b) => b.classList.toggle("aan", b.dataset.m === ideeMoment)); }
+const menuOpen = (p) => (p.menu?.datum === voedingDatum ? p.menu.items : []);
+function menuView(p) {
+  const xs = menuOpen(p); if (!xs.length) return "";
+  const met = xs.map((x) => ({ ...x, g: M.GERECHT[x.id], t: M.portie(M.GERECHT[x.id], x.f) }));
+  const tot = L.totaal([...etenOp(p), ...met.map((x) => x.t)]); const doel = L.doelen(p);
+  return `<div class="kaart"><h3>Mijn dagmenu</h3>
+    ${met.map((x, i) => `<div class="zacht klein" style="margin-top:10px">${M.MOMENTEN[x.moment]}</div><div class="rij"><div class="groei">${gerechtRij(x.g, x.f, x.moment, x.t)}</div><button class="mini" data-act="menuAnders" data-i="${i}">Anders</button></div>`).join("")}
+    <p class="klein" style="margin-top:12px">Hele dag samen: <b>${Math.round(tot.kcal)}</b> van ${doel.kcal} kcal · eiwit ${Math.round(tot.eiwit)}/${doel.eiwit} g · koolhydraten ${Math.round(tot.kh)}/${doel.kh} g · vet ${Math.round(tot.vet)}/${doel.vet} g</p>
+    <p class="zacht klein">Tik op een gerecht voor het recept. Log het daar als je het gegeten hebt.</p>
+    <div class="knoppen"><button class="mini" data-act="maakMenu">Nieuw menu</button><button class="mini" data-act="wisMenu">Weghalen</button></div></div>`;
+}
+function gerechtSheet(id, f, m) {
+  const g = M.GERECHT[id]; const t = M.portie(g, f);
+  sheet(`<h2>${esc(g.naam)}</h2><p class="zacht">${M.MOMENTEN[m]} · ${g.min} minuten</p>
+    <p><b>${t.kcal} kcal</b> · eiwit ${t.eiwit} g · koolhydraten ${t.kh} g · vet ${t.vet} g</p>
+    <div class="rij"><span class="groei">Portie</span><button class="mini" data-act="gerecht" data-id="${id}" data-m="${m}" data-f="${Math.max(0.4, +(f - 0.1).toFixed(2))}">Kleiner</button><button class="mini" data-act="gerecht" data-id="${id}" data-m="${m}" data-f="${Math.min(3, +(f + 0.1).toFixed(2))}">Groter</button></div>
+    <h3 style="margin-top:14px">Ingrediënten (1 persoon)</h3><ul style="margin:0;padding-left:20px">${t.regels.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+    <h3 style="margin-top:14px">Zo maak je het</h3><p>${esc(g.stappen)}</p>
+    <div class="knoppen"><button class="hoofd" data-act="eetGerecht" data-id="${id}" data-f="${f}" data-m="${m}">Dit heb ik gegeten</button><button data-act="sluit">Sluiten</button></div>`);
 }
 
 // ---------- training-sessie ----------
@@ -512,6 +558,36 @@ ${h ? `Herstel vandaag: ${h.score}/100 (${h.redenen.join(", ")}).` : ""}`;
   bewaarSnel: () => { const v = (k) => +$("#sk_" + k).value || 0; eetToevoegen({ naam: $("#sk_naam").value || "Snel ingevoerd", kcal: v("kcal"), eiwit: v("eiwit"), kh: v("kh"), vet: v("vet") }, $("#moment").value); },
   recent: (el) => { const r = P().recent[+el.dataset.i]; eetToevoegen({ ...r }, gokMoment(), true); },
   verwijderEten: (el) => { const p = P(); p.voeding[voedingDatum] = (p.voeding[voedingDatum] || []).filter((x) => x.id !== el.dataset.id); opslaan(); render(); },
+  // eetideeën
+  ideeMoment: (el) => { ideeMoment = ideeMoment === el.dataset.m ? null : el.dataset.m; ideeZoek = ""; ideeAantal = 5; tekenIdeeen(); },
+  meerIdeeen: () => { ideeAantal += 5; tekenIdeeen(); },
+  gerecht: (el) => gerechtSheet(el.dataset.id, +el.dataset.f, el.dataset.m),
+  eetGerecht: (el) => {
+    const p = P(); const { id, m } = el.dataset; const g = M.GERECHT[id]; const { regels, ...t } = M.portie(g, +el.dataset.f);
+    if (p.menu?.datum === voedingDatum) p.menu.items = p.menu.items.filter((x) => x.moment !== m);
+    ideeMoment = null; eetToevoegen({ naam: g.naam, ...t }, m);
+  },
+  maakMenu: () => {
+    const p = P(); const rest = restVan(p); const open = Object.keys(M.MOMENTEN).filter((m) => !gehad(p).includes(m));
+    if (!open.length) return toast("Je hebt alle maaltijden van deze dag al gelogd");
+    if (rest.kcal < 150) return toast("Je kcal voor deze dag zijn al op");
+    const items = M.dagmenu(p, rest, gehad(p));
+    if (!items) return toast("Geen menu mogelijk met deze eetwensen");
+    p.menu = { datum: voedingDatum, items }; opslaan(); $("#menu").innerHTML = menuView(p); $("#menu").scrollIntoView({ behavior: "smooth", block: "start" });
+  },
+  menuAnders: (el) => {
+    const p = P(); const xs = p.menu.items; const x = xs[+el.dataset.i];
+    // Ruimte = wat over is als de andere gerechten van het menu blijven staan.
+    const anderen = xs.filter((y) => y !== x).map((y) => M.portie(M.GERECHT[y.id], y.f));
+    const bud = M.past(restVan(p), L.totaal(anderen)); for (const k in bud) bud[k] = Math.max(0, bud[k]);
+    const opties = M.ideeen(p, x.moment, bud).filter((o) => !xs.some((y) => y.id === o.g.id)).slice(0, 5);
+    if (!opties.length) return toast("Geen andere keuze met deze eetwensen");
+    const o = opties[Math.floor(Math.random() * opties.length)];
+    Object.assign(x, { id: o.g.id, f: o.f }); opslaan(); $("#menu").innerHTML = menuView(p);
+  },
+  wisMenu: () => { const p = P(); delete p.menu; opslaan(); $("#menu").innerHTML = ""; },
+  dieet: () => sheet(`<h2>Eetwensen</h2><p class="zacht">Gerechten die niet passen, zie je niet meer. In geen enkel gerecht zit varkensvlees.</p><div class="chips">${Object.entries(M.DIEET).map(([k, n]) => { const aan = P().dieet?.includes(k); return `<label class="chip ${aan ? "aan" : ""}"><input type="checkbox" name="dieet" value="${k}" ${aan ? "checked" : ""}>${n}</label>`; }).join("")}</div><p class="zacht klein">Heb je een allergie? Controleer altijd zelf het etiket.</p><div class="knoppen"><button class="hoofd" data-act="bewaarDieet">Opslaan</button></div>`),
+  bewaarDieet: () => { const p = P(); p.dieet = [...document.querySelectorAll("input[name=dieet]:checked")].map((x) => x.value); delete p.menu; opslaan(); sluit(); render(); toast("Eetwensen opgeslagen"); },
   // gezondheid
   plakData: async () => {
     let tekst = "";
@@ -540,7 +616,7 @@ let zoekResultaten = [];
 let gekozenProduct = null;
 
 const gokMoment = () => { const u = new Date().getHours(); return u < 11 ? "ontbijt" : u < 15 ? "lunch" : u >= 17 && u < 21 ? "diner" : "snack"; };
-const momentSelect = () => `<label>Moment</label><select id="moment">${["ontbijt", "lunch", "diner", "snack"].map((m) => `<option ${m === gokMoment() ? "selected" : ""}>${m}</option>`).join("")}</select>`;
+const momentSelect = () => `<label>Moment</label><select id="moment">${Object.entries(M.MOMENTEN).map(([m, n]) => `<option value="${m}" ${m === gokMoment() ? "selected" : ""}>${n}</option>`).join("")}</select>`;
 function portieSheet(prod) {
   gekozenProduct = prod;
   sheet(`<h2>${esc(prod.naam)}</h2><p class="zacht">Per 100 g: ${prod.per100.kcal} kcal · eiwit ${prod.per100.eiwit} g · kh ${prod.per100.kh} g · vet ${prod.per100.vet} g</p>
@@ -576,7 +652,7 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("change", async (e) => {
   const el = e.target;
-  if (el.name === "focus" || el.name === "mat") el.parentElement.classList.toggle("aan", el.checked);
+  if (["focus", "mat", "dieet"].includes(el.name)) el.parentElement.classList.toggle("aan", el.checked);
   const ch = el.dataset.ch; if (!ch) return;
   const p = P();
   if (ch === "weekdag") { p.schema.dagen[+el.dataset.d].weekdag = +el.value; opslaan(); return; }
@@ -608,6 +684,7 @@ document.addEventListener("change", async (e) => {
 document.addEventListener("input", (e) => {
   const el = e.target; const k = el.dataset.in; if (!k) return;
   if (k === "zoek") { zoekTerm = el.value; clearTimeout(zoekLijst.t); zoekLijst.t = setTimeout(() => ($("#zoekLijst").innerHTML = zoekLijst(P())), 200); }
+  if (k === "ideeZoek") { ideeZoek = el.value; const p = P(); $("#ideeLijst").innerHTML = ideeLijst(M.ideeen(p, ideeMoment, M.budget(restVan(p), ideeMoment, gehad(p)), ideeZoek)); }
   if (k === "set") { P().lopend.items[+el.dataset.i].sets[+el.dataset.j][el.dataset.k] = el.value; opslaan(); }
 });
 

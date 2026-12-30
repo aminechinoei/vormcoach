@@ -9,7 +9,8 @@ Trainingsapp voor vechtsport (kickboksen, muay thai, boksen, krav maga, MMA) en 
 - **Trainingslog** met kg/herhalingen per set, progressie-advies (wanneer zwaarder), en een **rondetimer** met piepjes voor bokszak- en intervalwerk.
 - **Oefeningen**: eigen vechtsportlijst + 873 oefeningen uit [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (publiek domein), met plaatjes, uitleg en een YouTube-link per oefening.
 - **Foto van een toestel** → oefeningen, uitleg en video (via Claude, eigen API-sleutel nodig).
-- **Voeding**: kcal- en macrodoel (Mifflin-St Jeor + activiteit + doel, plus verbrande kcal van je training), producten zoeken en barcode via [Open Food Facts](https://world.openfoodfacts.org), foto van een maaltijd laten schatten, snel invoeren.
+- **Voeding**: kcal- en macrodoel (Mifflin-St Jeor + activiteit + doel), producten zoeken en barcode via [Open Food Facts](https://world.openfoodfacts.org), foto van een maaltijd laten schatten, snel invoeren.
+- **Wat kan ik eten?**: keuzes voor ontbijt, lunch, avondeten, snack en toetje met porties die passen bij wat je nog over hebt, een dagmenu, recepten en eetwensen (`js/meals.js`).
 - **Herstel**: slaap, rusthartslag, HRV, stappen; herstelscore met trainingsadvies. Apple Watch via een iPhone-opdracht of Health Auto Export; Garmin, Fitbit, Oura e.d. via Apple Gezondheid / Health Connect.
 - **Meerdere profielen** en back-up/terugzetten.
 
